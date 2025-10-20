@@ -180,7 +180,6 @@ def check_predicates_node(input_dict: JSONDict,
 
     # go through the predicates
     for keyword in input_keywords:
-        template_keyword = list(filter(lambda x: x['keyword'] == keyword, template_dict_node['keywords']))[0]
         # this value is used by eval() so we skip E841 warning of flake8
         value = input_dict_node[keyword]  # noqa
         if 'predicates' in template_keyword:
