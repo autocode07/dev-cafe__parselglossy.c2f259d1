@@ -129,12 +129,6 @@ def validate_node(input_dict: JSONDict, template_dict: JSONDict) -> JSONDict:
         if not type_matches(input_dict[keyword], _type):
             raise InputError("incorrect type for keyword: '{0}', expected '{1}' type".format(keyword, _type))
 
-    # fill missing input keywords with template defaults
-    for keyword in set(template_keywords).difference(set(input_keywords)):
-        template_keyword = list(filter(lambda x: x['keyword'] == keyword, template_dict['keywords']))[0]
-        _default = template_keyword['default']
-        input_dict[keyword] = _default
-
     # if this node contains sections, we descend into these and verify these in turn
     for section in template_sections:
         input_section = input_dict[section]
