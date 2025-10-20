@@ -88,59 +88,56 @@ def validate_node(input_dict: JSONDict, template_dict: JSONDict) -> JSONDict:
     TemplateError
         This signals an error in the input template.
     """
-    input_sections = [x for x in input_dict if type(input_dict[x]).__name__ == 'dict']
-    input_keywords = list(filter(lambda x: x not in input_sections, input_dict.keys()))
-
-    if 'sections' in template_dict:
-        template_sections = [x['section'] for x in template_dict['sections']]
-    else:
-        template_sections = []
-
-    if 'keywords' in template_dict:
-        template_keywords = [x['keyword'] for x in template_dict['keywords']]
-    else:
-        template_keywords = []
-
-    # stop if we find a keyword without documentation
-    keywords_no_doc = [x['keyword'] for x in template_dict['keywords']
-                       if 'documentation' not in x or x['documentation'].strip() == '']
-    if len(keywords_no_doc) > 0:
-        raise TemplateError('keyword(s) without any documentation: {}'.format(keywords_no_doc))
-
-    # make sure that we did not receive keywords
-    # or sections which we did not expect
-    difference = set(input_keywords).difference(set(template_keywords))
-    if difference != set():
-        raise InputError('found unexpected keyword(s): {}'.format(difference))
-    difference = set(input_sections).difference(set(template_sections))
-    if difference != set():
-        raise InputError('found unexpected section(s): {}'.format(difference))
-
-    # check that keywords without a default are set in the input
-    keywords_no_default = [x['keyword'] for x in template_dict['keywords'] if 'default' not in x]
-    difference = set(keywords_no_default).difference(set(input_keywords))
-    if difference != set():
-        raise InputError('the following keyword(s) must be set: {}'.format(difference))
-
-    # for each keyword verify the type of the value
-    for keyword in input_keywords:
-        template_keyword = list(filter(lambda x: x['keyword'] == keyword, template_dict['keywords']))[0]
-        _type = template_keyword['type']
-        if not type_matches(input_dict[keyword], _type):
-            raise InputError("incorrect type for keyword: '{0}', expected '{1}' type".format(keyword, _type))
-
-    # fill missing input keywords with template defaults
-    for keyword in set(template_keywords).difference(set(input_keywords)):
-        template_keyword = list(filter(lambda x: x['keyword'] == keyword, template_dict['keywords']))[0]
-        _default = template_keyword['default']
-        input_dict[keyword] = _default
-
-    # if this node contains sections, we descend into these and verify these in turn
-    for section in template_sections:
-        input_section = input_dict[section]
-        template_section = list(filter(lambda x: x['section'] == section, template_dict['sections']))[0]
-        input_dict[section] = validate_node(input_section, template_section)
-
+    # Get template keywords and sections
+    template_keywords = template_dict.get('keywords', [])
+    template_sections = template_dict.get('sections', [])
+    
+    # Create lookup dictionaries for easier access
+    template_keyword_dict = {kw['keyword']: kw for kw in template_keywords}
+    template_section_dict = {sec['section']: sec for sec in template_sections}
+    
+    # Get all template keyword and section names
+    template_keyword_names = set(template_keyword_dict.keys())
+    template_section_names = set(template_section_dict.keys())
+    
+    # Validate keywords
+    for keyword_name, keyword_template in template_keyword_dict.items():
+        if keyword_name in input_dict:
+            # Keyword exists, validate its type
+            if 'type' in keyword_template:
+                expected_type = keyword_template['type']
+                actual_value = input_dict[keyword_name]
+                if not type_matches(actual_value, expected_type):
+                    raise InputError(f"keyword '{keyword_name}' has wrong type")
+        else:
+            # Keyword doesn't exist, check if it's required or has default
+            if keyword_template.get('required', False):
+                raise InputError(f"required keyword '{keyword_name}' is missing")
+            elif 'default' in keyword_template:
+                # Fill in default value
+                input_dict[keyword_name] = keyword_template['default']
+    
+    # Validate sections
+    for section_name, section_template in template_section_dict.items():
+        if section_name in input_dict:
+            # Section exists, validate it recursively
+            if not isinstance(input_dict[section_name], dict):
+                raise InputError(f"section '{section_name}' must be a dictionary")
+            validate_node(input_dict[section_name], section_template)
+        else:
+            # Section doesn't exist, check if it's required
+            if section_template.get('required', False):
+                raise InputError(f"required section '{section_name}' is missing")
+    
+    # Check for unexpected keys in input
+    input_keys = set(input_dict.keys())
+    expected_keys = template_keyword_names | template_section_names
+    unexpected_keys = input_keys - expected_keys
+    
+    if unexpected_keys:
+        unexpected_key = next(iter(unexpected_keys))
+        raise InputError(f"unexpected keyword or section '{unexpected_key}'")
+    
     return input_dict
 
 
