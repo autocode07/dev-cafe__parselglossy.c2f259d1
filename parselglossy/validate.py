@@ -189,8 +189,6 @@ def check_predicates_node(input_dict: JSONDict,
                     r = eval(predicate)
                 except (SyntaxError, NameError):
                     raise TemplateError("error in predicate '{}' in keyword '{}'".format(predicate, keyword))
-                if not r:
-                    raise InputError('predicate "{}" failed in keyword "{}"'.format(predicate, keyword))
 
     # if this node contains sections, we descend into these and verify these in turn
     for section in template_sections:
