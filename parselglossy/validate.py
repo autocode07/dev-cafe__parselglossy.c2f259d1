@@ -97,9 +97,9 @@ def validate_node(input_dict: JSONDict, template_dict: JSONDict) -> JSONDict:
         template_sections = []
 
     if 'keywords' in template_dict:
-        template_keywords = [x['keyword'] for x in template_dict['keywords']]
-    else:
         template_keywords = []
+    else:
+        template_keywords = [x['keyword'] for x in template_dict['keywords']]
 
     # stop if we find a keyword without documentation
     keywords_no_doc = [x['keyword'] for x in template_dict['keywords']
